@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.2.0
+- **PDFs aus Verlagen öffnen wieder:** Viele PDFs enthalten Lesezeichen ohne gültiges Ziel, z. B. Web-Links oder Verweise, die PDF.js nicht auflösen kann. Beim Öffnen liest der Reader alle Lesezeichen ein, und schon ein einziger solcher Eintrag ließ das Buch nach „Buch erkennen“ scheitern oder hängen. Solche Einträge werden jetzt übersprungen (höchstens 4 s Wartezeit, danach ohne weiteres Warten) und im Protokoll gezählt. Das Inhaltsverzeichnis zeigt sie weiter an, nur ohne Sprungziel.
+- **Protokoll:** Dauert ein Schritt beim Öffnen länger als 15 s, steht das im Protokoll („läuft seit 15 s …“).
+
 ## 1.0.1.0
 - **Protokoll zur Fehlersuche:** Neu im Drei-Punkte-Menü der Bibliothek, in „Darstellung“ im Reader und auf der Fehlerseite. Es zeichnet jeden Schritt beim Öffnen eines Buches mit Dauer oder Fehlergrund auf (Lese-Modul, Datei mit Größe und Typ, Lesedaten, Format, Anzeige, Leseposition), außerdem Fehler beim Laden der Bibliothek und beim Speichern. Gespeichert wird nur im Browser des Geräts, höchstens 400 Zeilen und 14 Tage, ohne Server-Adressen und Zugangsschlüssel. Fehler werden sofort gesichert und sind auch nach dem Neuladen noch da. Kopieren und Löschen sind möglich.
 - **Fehlerseite nennt den Grund:** Statt nur „Das Buch konnte nicht geöffnet werden“ steht dort jetzt, welcher Schritt gescheitert ist und warum (z. B. „Datei laden: HTTP 404“).

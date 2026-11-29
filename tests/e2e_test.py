@@ -190,6 +190,18 @@ def main():
             page.evaluate(f"Lesefin.reader.view.goTo({page_index})")
             page.wait_for_function(drawn, timeout=6000)
 
+            # 11d2. PDF mit Lesezeichen (verschachtelt, benanntes Ziel, Web-Link, Seitenzahl): öffnet, Inhaltsverzeichnis springt
+            page.goto(BASE + '/web/index.html#/details?id=' + 'f' * 32)
+            page.wait_for_function('window.Lesefin && Lesefin.reader && Lesefin.reader.ready && Lesefin.reader.id === "' + 'f' * 32 + '"', timeout=15000)
+            chrome_on(page)
+            page.click('[data-act=contents]')
+            page.wait_for_selector('.lf-toc .lf-item')
+            assert page.locator('.lf-toc .lf-item').count() == 6, page.inner_text('.lf-toc')
+            page.click('.lf-toc .lf-item:has-text("Kapitel 1")')
+            page.wait_for_function("document.querySelector('.lf-foot').textContent.indexOf('Seite 11 ') === 0", timeout=5000)
+            page.goto(BASE + '/web/index.html#/details?id=' + PDF_ID)
+            page.wait_for_function('window.Lesefin && Lesefin.reader && Lesefin.reader.ready && Lesefin.reader.id === "' + PDF_ID + '"', timeout=15000)
+
             # 11e. Eigene Farben, pro Konto auf dem Server, nach Neuladen wieder da
             chrome_on(page)
             page.click('[data-act=settings]')

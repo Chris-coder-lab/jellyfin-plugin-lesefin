@@ -957,6 +957,33 @@
       }
       return null;
     }
+    // PDF-Lesezeichen aus Verlagen enthalten oft Eintraege ohne Ziel (Web-Links) oder mit Zielen, die PDF.js nicht aufloest.
+    // foliate liest beim Oeffnen alle Eintraege; ein einziger kaputter liess das ganze Buch scheitern. Jetzt wird er uebersprungen.
+    function hardenPdfToc(book) {
+      var bad = 0, stuck = false;
+      var strip = function (items) {
+        (items || []).forEach(function (t) {
+          if (t.href === undefined || t.href === 'null') { delete t.href; bad++; }
+          strip(t.subitems);
+        });
+      };
+      strip(book.toc);
+      var guard = function (fn, fallback) {
+        return function (href) {
+          if (href === undefined || href === null) return Promise.resolve(fallback);
+          if (stuck && fn === origSplit) { bad++; return Promise.resolve(fallback); }   // haengt PDF.js einmal, nicht 4 s pro Eintrag warten
+          var timer;
+          return Promise.race([
+            Promise.resolve().then(function () { return fn.call(book, href); }),
+            new Promise(function (res) { timer = setTimeout(function () { bad++; stuck = true; res(fallback); }, 4000); })
+          ]).then(function (v) { clearTimeout(timer); return v; }, function () { clearTimeout(timer); bad++; return fallback; });
+        };
+      };
+      var origSplit = book.splitTOCHref;
+      if (book.splitTOCHref) book.splitTOCHref = guard(book.splitTOCHref, [null, null]);
+      if (book.resolveHref) book.resolveHref = guard(book.resolveHref, null);
+      setTimeout(function () { if (bad) log('Inhaltsverzeichnis: ' + bad + ' Einträge ohne gültiges Ziel übersprungen'); }, 0);
+    }
     function isPdfBook() { return !!bookFile && /pdf/i.test(bookFile.type || bookFile.name); }
     async function* pdfSearch(q) {
       if (!pdfDocP) {
@@ -1427,7 +1454,9 @@
     var t0 = Date.now();
     var step = function (name, p) {
       var s0 = Date.now();
-      return Promise.resolve(p).then(function (v) { log(name + ': ok (' + (Date.now() - s0) + ' ms)'); return v; }, function (e) {
+      var slow = setTimeout(function () { log(name + ': läuft seit 15 s …'); }, 15000);
+      return Promise.resolve(p).then(function (v) { clearTimeout(slow); log(name + ': ok (' + (Date.now() - s0) + ' ms)'); return v; }, function (e) {
+        clearTimeout(slow);
         var msg = name + ': ' + errText(e);
         log(msg.replace(': ', ': FEHLER '));
         throw new Error(msg);
@@ -1461,6 +1490,7 @@
       return step('Buch erkennen', makeBook(r[2])).then(function (book) {
         log('Format: ' + (book.rendition && book.rendition.layout === 'pre-paginated' ? 'feste Seiten (PDF/Comic)' : 'umbrechend (EPUB)') + ', ' + book.sections.length + ' Abschnitte');
         if (book.transformTarget) book.transformTarget.addEventListener('data', transform);
+        if (isPdfBook()) hardenPdfToc(book);
         return step('Buch anzeigen', view.open(book));
       });
     }).then(function () {

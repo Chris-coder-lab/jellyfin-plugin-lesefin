@@ -5,6 +5,9 @@ import os
 import re
 import sys
 import zipfile
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import book_pdf  # noqa: E402
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Jellyfin.Plugin.Lesefin', 'Web')
@@ -12,6 +15,7 @@ LIB = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 EPUB_ID = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 PDF_ID = 'cccccccccccccccccccccccccccccccc'
 BROKEN_ID = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'   # Datei fehlt auf dem Server (404)
+OUTLINE_ID = 'ffffffffffffffffffffffffffffffff'   # PDF mit Lesezeichen wie aus einem Verlag
 STATE = {'settings': '{}', 'collections': [], 'books': {}, 'log': []}
 
 
@@ -67,6 +71,7 @@ def make_pdf():
 
 EPUB = make_epub()
 PDF = make_pdf()
+BOOK_PDF = book_pdf.make()
 
 INDEX = '''<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jellyfin</title></head><body>
 <div class="skinHeader">Jellyfin-Kopfzeile</div>
@@ -143,6 +148,8 @@ class H(BaseHTTPRequestHandler):
             ids = q.get('Ids')
             if ids == LIB:
                 return self.send(200, json.dumps({'Items': [{'Id': LIB, 'Name': 'Bücher', 'Type': 'CollectionFolder', 'CollectionType': 'books'}]}))
+            if ids == OUTLINE_ID:
+                return self.send(200, json.dumps({'Items': [{'Id': ids, 'Name': 'Buch-PDF', 'Type': 'Book', 'ParentId': LIB}]}))
             if ids == BROKEN_ID:
                 return self.send(200, json.dumps({'Items': [{'Id': ids, 'Name': 'Kaputt', 'Type': 'Book', 'ParentId': LIB}]}))
             if ids in (EPUB_ID, PDF_ID):
@@ -154,6 +161,8 @@ class H(BaseHTTPRequestHandler):
         if m:
             if m.group(2) == 'File' and m.group(1) == BROKEN_ID:
                 return self.send(404)
+            if m.group(2) == 'File' and m.group(1) == OUTLINE_ID:
+                return self.send(200, BOOK_PDF, 'application/pdf')
             if m.group(2) == 'File':
                 return self.send(200, EPUB if m.group(1) == EPUB_ID else PDF, 'application/epub+zip' if m.group(1) == EPUB_ID else 'application/pdf')
             return self.send(200, json.dumps(STATE['books'].get(m.group(1), {'progress': None, 'bookmarks': [], 'annotations': []})))
