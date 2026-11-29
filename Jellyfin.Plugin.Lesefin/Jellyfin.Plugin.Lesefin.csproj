@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>Jellyfin.Plugin.Lesefin</RootNamespace>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <LangVersion>latest</LangVersion>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Jellyfin.Controller" Version="12.0.*-*" ExcludeAssets="runtime" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Web\lesefin.js" LogicalName="web/lesefin.js" />
+    <EmbeddedResource Include="Web\lesefin.css" LogicalName="web/lesefin.css" />
+    <!-- Reader-Bibliothek (foliate-js, MIT) und PDF.js (Apache-2.0); Pfade bleiben erhalten, weil die Module sich relativ laden -->
+    <EmbeddedResource Include="Web\foliate\**\*" Exclude="Web\foliate\**\*.map" LogicalName="foliate/%(RecursiveDir)%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Configuration\configPage.html" />
+  </ItemGroup>
+
+</Project>

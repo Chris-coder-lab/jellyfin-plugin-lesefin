@@ -1,0 +1,71 @@
+name: Build Lesefin
+
+# Ein Tag wie v1.0.0.0 genuegt: der Workflow testet, baut (Version = Tag), legt das Release an
+# und traegt Pruefsumme und Download-URL selbst in manifest.json ein.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Version bestimmen
+        run: |
+          VERSION="1.0.0.0"
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then VERSION="${GITHUB_REF_NAME#v}"; fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "Der Tag muss vier Zahlen haben, z.B. v1.0.0.0 (gefunden: $VERSION)"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "10.0.x"
+
+      - name: Tests
+        run: dotnet test Jellyfin.Plugin.Lesefin.Tests/Jellyfin.Plugin.Lesefin.Tests.csproj -c Release
+
+      - name: Build
+        run: >
+          dotnet build Jellyfin.Plugin.Lesefin/Jellyfin.Plugin.Lesefin.csproj -c Release -o out
+          -p:Version=${VERSION} -p:AssemblyVersion=${VERSION} -p:FileVersion=${VERSION}
+
+      - name: Package
+        run: |
+          mkdir pkg
+          cp out/Jellyfin.Plugin.Lesefin.dll pkg/
+          (cd pkg && zip -r "../lesefin_${VERSION}.zip" .)
+          md5sum "lesefin_${VERSION}.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lesefin
+          path: lesefin_*.zip
+
+      - name: Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" "lesefin_${VERSION}.zip" --title "${GITHUB_REF_NAME}" --notes "Lesefin ${VERSION}" \
+            || gh release upload "${GITHUB_REF_NAME}" "lesefin_${VERSION}.zip" --clobber
+
+      - name: Manifest automatisch aktualisieren
+        if: github.ref_type == 'tag'
+        run: |
+          cp CHANGELOG.md "${RUNNER_TEMP}/CHANGELOG.md"
+          git fetch origin main
+          git checkout -B main origin/main
+          CHANGELOG_FILE="${RUNNER_TEMP}/CHANGELOG.md" python3 scripts/update_manifest.py "lesefin_${VERSION}.zip" "${GITHUB_REPOSITORY_OWNER}" "${VERSION}"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add manifest.json
+          git commit -m "Manifest ${VERSION}" || echo "Manifest unveraendert"
+          git push origin main
