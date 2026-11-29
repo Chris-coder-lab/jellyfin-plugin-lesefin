@@ -22,7 +22,7 @@ public sealed class UserStoreTests : IDisposable
         var user2 = Guid.NewGuid();
         var book = Guid.NewGuid();
 
-        new UserStore(_dir).SaveBook(user1, book, new BookData { Progress = new Progress { Cfi = "c", Fraction = 0.42, Updated = 5 } });
+        new UserStore(_dir).SaveBook(user1, book, new BookData { Progress = new Progress { Cfi = "epubcfi(/6/2)", Fraction = 0.42, Updated = 5 } });
 
         var fresh = new UserStore(_dir);   // neuer Serverstart
         Assert.Equal(0.42, fresh.GetBook(user1, book).Progress!.Fraction);

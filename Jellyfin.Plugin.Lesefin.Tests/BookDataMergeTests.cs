@@ -11,13 +11,13 @@ public class BookDataMergeTests
     [Fact]
     public void NewerProgressWins_OlderIsIgnored()
     {
-        var server = new BookData { Progress = new Progress { Cfi = "a", Fraction = 0.5, Updated = 200 } };
+        var server = new BookData { Progress = new Progress { Cfi = "epubcfi(/6/2)", Fraction = 0.5, Updated = 200 } };
 
-        BookDataMerge.Merge(server, new BookData { Progress = new Progress { Cfi = "old", Fraction = 0.1, Updated = 100 } });
-        Assert.Equal("a", server.Progress!.Cfi);
+        BookDataMerge.Merge(server, new BookData { Progress = new Progress { Cfi = "epubcfi(/6/4)", Fraction = 0.1, Updated = 100 } });
+        Assert.Equal("epubcfi(/6/2)", server.Progress!.Cfi);
 
-        BookDataMerge.Merge(server, new BookData { Progress = new Progress { Cfi = "new", Fraction = 0.7, Updated = 300 } });
-        Assert.Equal("new", server.Progress!.Cfi);
+        BookDataMerge.Merge(server, new BookData { Progress = new Progress { Cfi = "epubcfi(/6/8)", Fraction = 0.7, Updated = 300 } });
+        Assert.Equal("epubcfi(/6/8)", server.Progress!.Cfi);
         Assert.Equal(0.7, server.Progress.Fraction);
     }
 
