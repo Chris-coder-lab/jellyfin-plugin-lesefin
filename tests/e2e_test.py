@@ -221,6 +221,11 @@ def main():
             assert page.evaluate("getComputedStyle(document.getElementById('lf-app')).getPropertyValue('--lf-accent').trim()") == '#ff8800'
             page.evaluate('''() => fetch('/Lesefin/Settings', { method: 'POST', headers: { 'Authorization': 'MediaBrowser Token="tok"' }, body: '{"theme":"light"}' })''')
 
+            # 11f. Polyfill von jellyfin-web wird erst nach Lesefin geladen (Reihenfolge wie in der Android-App)
+            page.goto(BASE + '/web/late.html#/details?id=' + EPUB_ID)
+            page.wait_for_function('window.Lesefin && Lesefin.reader && Lesefin.reader.ready', timeout=15000)
+            assert page.evaluate("!!(window.CustomElements && document.createElement.toString().indexOf('foliate-') < 0)"), 'Polyfill nicht aktiv'
+
             # 12. Fehlerfall: Datei fehlt -> Meldung nennt Schritt und Grund, Protokoll zeigt ihn auch
             page.goto(BASE + '/web/index.html#/details?id=' + 'e' * 32)
             page.wait_for_selector('.lf-loading .lf-err', timeout=8000)

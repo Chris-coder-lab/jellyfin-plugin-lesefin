@@ -253,10 +253,10 @@ export class View extends HTMLElement {
         this.isFixedLayout = this.book.rendition?.layout === 'pre-paginated'
         if (this.isFixedLayout) {
             await import('./fixed-layout.js')
-            this.renderer = document.createElement('foliate-fxl')
+            this.renderer = new (customElements.get('foliate-fxl'))() // Lesefin: ohne document.createElement (Polyfill von jellyfin-web)
         } else {
             await import('./paginator.js')
-            this.renderer = document.createElement('foliate-paginator')
+            this.renderer = new (customElements.get('foliate-paginator'))() // Lesefin: ohne document.createElement (Polyfill von jellyfin-web)
         }
         this.renderer.setAttribute('exportparts', 'head,foot,filter')
         this.renderer.addEventListener('load', e => this.#onLoad(e.detail))

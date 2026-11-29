@@ -125,6 +125,10 @@ class H(BaseHTTPRequestHandler):
         q = dict(x.split('=', 1) for x in self.path.split('?', 1)[1].split('&')) if '?' in self.path else {}
         if path in ('/web/', '/web/index.html'):
             return self.send(200, INDEX, 'text/html')
+        if path == '/web/late.html':
+            # wie in der Android-App: der Polyfill kommt erst nach Lesefin und legt sich ueber dessen Funktionen
+            late = INDEX.replace('<script src="/web/webcomponents-lite.js"></script>', '')
+            return self.send(200, late.replace('</body>', '<script defer src="/web/webcomponents-lite.js"></script></body>'), 'text/html')
         if path == '/web/webcomponents-lite.js':
             return self.send(200, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor', 'webcomponents-lite.js'), 'rb').read(), 'application/javascript')
         if path == '/Lesefin/client.js':

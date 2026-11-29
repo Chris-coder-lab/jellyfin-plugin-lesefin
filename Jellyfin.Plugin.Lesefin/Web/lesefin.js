@@ -1475,7 +1475,10 @@
       bookFile = r[2];
       data = mergeData(data, r[3]);
       if (dirty) saveSoon();
-      view = self.view = document.createElement('foliate-view');
+      // jellyfin-web laedt den alten Polyfill webcomponents.js 0.7. Dessen document.createElement macht aus jedem Element mit
+      // Bindestrich ein leeres HTMLElement ("view.open is not a function"). Darum direkt ueber die Klasse erzeugen
+      // (ebenso in foliate/view.js fuer die Seiten-Elemente).
+      view = self.view = new (customElements.get('foliate-view'))();
       view.addEventListener('load', onLoad);
       view.addEventListener('relocate', onRelocate);
       view.addEventListener('create-overlay', onCreateOverlay);
@@ -1541,20 +1544,6 @@
       else location.hash = libId ? '#/books?topParentId=' + libId + '&collectionType=books' : '#/home';
     };
   }
-
-  /* jellyfin-web laedt fuer seine emby-Elemente den alten Polyfill webcomponents.js 0.7. Der ersetzt document.createElement,
-     und so erzeugte foliate-Elemente bleiben leere HTMLElemente ("view.open is not a function"). foliate-Elemente werden
-     deshalb direkt ueber ihre Klasse erzeugt; alle anderen Elemente laufen unveraendert ueber die bisherige Funktion. */
-  (function () {
-    var orig = document.createElement;
-    document.createElement = function (name) {
-      if (typeof name === 'string' && name.lastIndexOf('foliate-', 0) === 0 && window.customElements) {
-        var C = customElements.get(name);
-        if (C) return new C();
-      }
-      return orig.apply(this, arguments);
-    };
-  })();
 
   /* ---------- Start ---------- */
   function start() {
