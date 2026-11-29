@@ -9,6 +9,8 @@ Lesefin macht aus der Bücher-Bibliothek von Jellyfin 12 eine Lese-App im Stil e
 - **Inhalte:** Inhaltsverzeichnis, Lesezeichen, Notizen. Ein Tipp auf einen Eintrag springt zur Stelle.
 - **Markieren:** Text auswählen, dann aus vier Farben oder Unterstreichen wählen, eine Notiz anlegen, Text kopieren oder im Buch suchen. Ein Tipp auf eine Markierung öffnet: Farbe ändern, Notiz, Löschen.
 - **Volltextsuche** im ganzen Buch
+- **PDF:** Markieren, Notizen, Lesezeichen und Suche funktionieren auch in PDFs mit Textebene (nicht bei reinen Bild-Scans).
+- **Eigene Farben:** Design „Eigene Farben“ mit Akzent-, Hintergrund-, Text-, Leisten- und Markierungsfarben, gespeichert pro Konto auf dem Server
 - **Darstellung:** Hintergrund Hell, Sepia oder Dunkel, Schriftgröße, Schriftart, Zeilenabstand, Ränder, Blocksatz, Silbentrennung, Blättern oder Scrollen, Blätter-Effekt, Spalten, Helligkeit
 - **Speichern auf dem Server:** Fortschritt, Markierungen, Notizen, Lesezeichen, Sammlungen und Einstellungen werden pro Benutzer gespeichert. Auf jedem Gerät geht es an derselben Stelle weiter. Wird auf zwei Geräten markiert, bleiben beide Markierungen erhalten. Bei einem Eintrag gewinnt jeweils die neuere Änderung.
 

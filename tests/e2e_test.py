@@ -151,7 +151,87 @@ def main():
             wait_for(lambda: (server_state()['books'].get(PDF_ID) or {}).get('progress'), 'PDF-Fortschritt gespeichert')
             shot(page, '8-pdf')
 
-            # 12. Mobilansicht
+            # 11b. PDF: Text markieren, Markierung wird gezeichnet und gespeichert
+            pdf_select = '''() => {
+                const c = Lesefin.reader.view.renderer.getContents().find(x => x.doc.querySelector('.textLayer span'));
+                const doc = c.doc; const span = doc.querySelector('.textLayer span');
+                const t = span.firstChild; const r = doc.createRange(); r.setStart(t, 0); r.setEnd(t, 5);
+                const s = doc.defaultView.getSelection(); s.removeAllRanges(); s.addRange(r);
+                doc.dispatchEvent(new PointerEvent('pointerup', { bubbles: true }));
+            }'''
+            page.wait_for_function("Lesefin.reader.view.renderer.getContents().some(x => x.doc.querySelector('.textLayer span'))", timeout=8000)
+            page.evaluate(pdf_select)
+            page.wait_for_selector('.lf-pop', timeout=4000)
+            page.click('.lf-pop .lf-dot[data-color=green]')
+            wait_for(lambda: any(a['color'] == 'green' for a in (server_state()['books'][PDF_ID].get('annotations') or [])), 'PDF-Markierung gespeichert')
+            drawn = "Lesefin.reader.view.renderer.getContents().some(x => x.doc.querySelector('svg.lf-pdf-hl rect'))"
+            page.wait_for_function(drawn, timeout=4000)
+            shot(page, '8b-pdf-markierung')
+
+            # 11c. PDF: Lesezeichen und Suche
+            chrome_on(page)
+            page.click('[data-act=bookmark]')
+            wait_for(lambda: server_state()['books'][PDF_ID].get('bookmarks'), 'PDF-Lesezeichen gespeichert')
+            page.wait_for_selector('.lf-bm-flag:not(.lf-hidden)')
+            page.click('[data-act=search]')
+            page.fill('.lf-side input', 'Seite 1')
+            page.keyboard.press('Enter')
+            page.wait_for_selector('.lf-side .lf-item', timeout=8000)
+            page.click('.lf-side .lf-item')
+            page.wait_for_function("document.querySelector('.lf-foot').textContent.indexOf('Seite 1 ') === 0", timeout=5000)
+
+            # 11d. PDF neu laden: Markierung kommt wieder
+            time.sleep(2)
+            page.reload()
+            page.wait_for_function('window.Lesefin && Lesefin.reader && Lesefin.reader.ready', timeout=15000)
+            pdf_cfi = [x for x in server_state()['books'][PDF_ID]['annotations'] if x['color'] == 'green'][0]['cfi']
+            assert pdf_cfi.startswith('epubcfi(/6/') and '~' in pdf_cfi, pdf_cfi
+            page_index = int(pdf_cfi.split('/')[2].split('!')[0]) // 2 - 1
+            page.evaluate(f"Lesefin.reader.view.goTo({page_index})")
+            page.wait_for_function(drawn, timeout=6000)
+
+            # 11e. Eigene Farben, pro Konto auf dem Server, nach Neuladen wieder da
+            chrome_on(page)
+            page.click('[data-act=settings]')
+            page.click('.lf-sheet [data-act=colors]')
+            page.click('.lf-sheet [data-theme=custom]')
+            page.evaluate('''() => { const i = document.querySelector('.lf-sheet input[data-color-key=appBg]');
+                i.value = '#203040'; i.dispatchEvent(new Event('input', { bubbles: true })); }''')
+            page.evaluate('''() => { const i = document.querySelector('.lf-sheet input[data-color-key=accent]');
+                i.value = '#ff8800'; i.dispatchEvent(new Event('input', { bubbles: true })); }''')
+            wait_for(lambda: '#203040' in server_state()['settings'] and '#ff8800' in server_state()['settings'], 'Farben gespeichert')
+            shot(page, '8c-farben')
+            page.click('.lf-scrim', position={'x': 640, 'y': 20})
+            page.evaluate("localStorage.clear()")
+            page.reload()
+            page.wait_for_function('window.Lesefin && Lesefin.reader && Lesefin.reader.ready', timeout=15000)
+            page.wait_for_function("getComputedStyle(document.getElementById('lf-app')).getPropertyValue('--lf-bg').trim() === '#203040'", timeout=5000)
+            assert page.evaluate("getComputedStyle(document.getElementById('lf-app')).getPropertyValue('--lf-accent').trim()") == '#ff8800'
+            page.evaluate('''() => fetch('/Lesefin/Settings', { method: 'POST', headers: { 'Authorization': 'MediaBrowser Token="tok"' }, body: '{"theme":"light"}' })''')
+
+            # 12. Fehlerfall: Datei fehlt -> Meldung nennt Schritt und Grund, Protokoll zeigt ihn auch
+            page.goto(BASE + '/web/index.html#/details?id=' + 'e' * 32)
+            page.wait_for_selector('.lf-loading .lf-err', timeout=8000)
+            err = page.inner_text('.lf-loading .lf-err')
+            assert 'Datei laden' in err and '404' in err, 'Fehlermeldung ohne Grund: ' + err
+            page.click('.lf-loading [data-act=log]')
+            page.wait_for_selector('.lf-log pre')
+            log = page.inner_text('.lf-log pre')
+            assert 'Datei laden' in log and '404' in log and 'tok' not in log and '127.0.0.1' not in log, log
+            shot(page, '10-protokoll')
+            page.click('.lf-log [data-act=close]')
+
+            # 13. Protokoll über das Menü der Bibliothek, bleibt nach Neuladen erhalten
+            page.goto(BASE + '/web/index.html#/books?topParentId=' + 'a' * 32)
+            page.reload()
+            page.wait_for_selector('.lf-book')
+            page.click('.lf-head [data-act=menu]')
+            page.click('.lf-menu button:has-text("Protokoll")')
+            page.wait_for_selector('.lf-log pre')
+            assert '404' in page.inner_text('.lf-log pre'), 'Protokoll nach Neuladen leer'
+            page.click('.lf-log [data-act=close]')
+
+            # 14. Mobilansicht
             page.set_viewport_size({'width': 390, 'height': 800})
             page.goto(BASE + '/web/index.html#/books?topParentId=' + 'a' * 32)
             page.wait_for_selector('.lf-book')

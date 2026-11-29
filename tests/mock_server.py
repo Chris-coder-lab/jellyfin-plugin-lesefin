@@ -11,6 +11,7 @@ ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'Jellyfin.
 LIB = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 EPUB_ID = 'bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
 PDF_ID = 'cccccccccccccccccccccccccccccccc'
+BROKEN_ID = 'eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee'   # Datei fehlt auf dem Server (404)
 STATE = {'settings': '{}', 'collections': [], 'books': {}, 'log': []}
 
 
@@ -142,6 +143,8 @@ class H(BaseHTTPRequestHandler):
             ids = q.get('Ids')
             if ids == LIB:
                 return self.send(200, json.dumps({'Items': [{'Id': LIB, 'Name': 'Bücher', 'Type': 'CollectionFolder', 'CollectionType': 'books'}]}))
+            if ids == BROKEN_ID:
+                return self.send(200, json.dumps({'Items': [{'Id': ids, 'Name': 'Kaputt', 'Type': 'Book', 'ParentId': LIB}]}))
             if ids in (EPUB_ID, PDF_ID):
                 return self.send(200, json.dumps({'Items': [{'Id': ids, 'Name': 'Der Wal' if ids == EPUB_ID else 'PDF-Test', 'Type': 'Book', 'ParentId': LIB}]}))
             return self.send(200, json.dumps({'Items': [
@@ -149,6 +152,8 @@ class H(BaseHTTPRequestHandler):
                 {'Id': PDF_ID, 'Name': 'PDF-Test', 'Type': 'Book', 'DateCreated': '2026-02-01T00:00:00Z'}], 'TotalRecordCount': 2}))
         m = re.match(r'^/Lesefin/Book/([0-9a-f]{32})/(Data|File)$', path)
         if m:
+            if m.group(2) == 'File' and m.group(1) == BROKEN_ID:
+                return self.send(404)
             if m.group(2) == 'File':
                 return self.send(200, EPUB if m.group(1) == EPUB_ID else PDF, 'application/epub+zip' if m.group(1) == EPUB_ID else 'application/pdf')
             return self.send(200, json.dumps(STATE['books'].get(m.group(1), {'progress': None, 'bookmarks': [], 'annotations': []})))

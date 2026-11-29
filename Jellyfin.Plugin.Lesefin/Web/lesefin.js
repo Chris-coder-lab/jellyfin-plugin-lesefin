@@ -13,7 +13,14 @@
     sans: 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif'
   };
   var DEFAULTS = { fontSize: 19, font: 'original', lineHeight: 1.5, margin: 'normal', justify: true, hyphens: true,
-    theme: 'light', brightness: 100, flow: 'paginated', animated: true, columns: 'auto', sort: 'recent', view: 'grid' };
+    theme: 'light', brightness: 100, flow: 'paginated', animated: true, columns: 'auto', sort: 'recent', view: 'grid', colors: {} };
+  // Eigene Farben (Design "Eigen"); Akzent- und Markierungsfarben gelten in jedem Design. Leere Werte = Standard.
+  var COLOR_FIELDS = [
+    ['accent', 'Akzentfarbe', '#0f6fde'], ['appBg', 'App-Hintergrund', '#ffffff'], ['appFg', 'App-Text', '#1d1d1f'],
+    ['bar', 'Leisten', '#ffffff'], ['readerBg', 'Buch-Hintergrund', '#ffffff'], ['readerFg', 'Buch-Text', '#1d1d1f'],
+    ['yellow', 'Markierung 1', COLORS.yellow], ['green', 'Markierung 2', COLORS.green], ['blue', 'Markierung 3', COLORS.blue],
+    ['pink', 'Markierung 4', COLORS.pink], ['underline', 'Unterstreichen', COLORS.underline]
+  ];
   var ICON = {
     back: 'M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z',
     close: 'M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z',
@@ -118,6 +125,143 @@
     return el('div', 'lf-nocover', item.Name || '');
   }
 
+  /* ---------- Protokoll (Fehlersuche) ----------
+     Liegt pro Geraet im Browser-Speicher, hoechstens 400 Zeilen und 14 Tage; es wird nichts gesendet.
+     Zeilen werden vor dem Speichern bereinigt: keine Server-Adressen, keine Zugangsschluessel, Kennungen gekuerzt. */
+  var VERSION = (/[?&]v=([^&]+)/.exec(SCRIPT || '') || [])[1] || '?';
+  var logLines = store('log') || [];
+  function logClean(msg) {
+    return String(msg == null ? '' : msg)
+      .replace(/https?:\/\/[^\/\s"']+/gi, '')
+      .replace(/MediaBrowser\s+[^\n]*/g, 'MediaBrowser ***')
+      .replace(/([?&;,\s]|^)(api_?key|token|authorization|password)\s*[=:]\s*("[^"]*"|[^\s&,;]+)/gi, '$1$2=***')
+      .replace(/\b([0-9a-f]{6})[0-9a-f]{26}\b/g, '$1…')
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .slice(0, 300);
+  }
+  var logSave = debounce(function () {
+    var cut = Date.now() - 14 * 864e5;
+    logLines = logLines.filter(function (l) { return l[0] > cut; }).slice(-400);
+    store('log', logLines);
+  }, 800);
+  function log(msg) {
+    logLines.push([Date.now(), logClean(msg)]);
+    if (logLines.length > 450) logLines = logLines.slice(-400);
+    // Fehler sofort sichern: nach einem Fehler wird die Seite oft gleich neu geladen
+    if (/FEHLER|Fehler|Abgelehnt|fehlgeschlagen/.test(msg)) logSave.now(); else logSave();
+  }
+  window.addEventListener('pagehide', function () { logSave.now(); });
+  function errText(e) {
+    if (e && typeof e.status === 'number') return 'HTTP ' + e.status + (e.statusText ? ' ' + e.statusText : '') + (e.url ? ' ' + e.url.split('?')[0] : '');
+    return (e && (e.message || e.name)) || String(e);
+  }
+  function copyText(text, host) {
+    var ok = function () { toast('Kopiert'); };
+    if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(ok, function () {}); return; }
+    // Ohne https gibt es keine Zwischenablage-Schnittstelle: Umweg ueber ein Textfeld
+    var ta = el('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    (host || app).appendChild(ta);
+    ta.select();
+    try { if (document.execCommand('copy')) ok(); } catch (e) { /* Kopieren nicht moeglich */ }
+    ta.remove();
+  }
+  function showLog(host) {
+    host = host || app;
+    var scrim = el('div', 'lf-scrim');
+    var d = el('div', 'lf-dialog lf-log');
+    d.appendChild(el('h3', null, 'Protokoll (Fehlersuche)'));
+    d.appendChild(el('div', 'lf-sub', 'Technische Ereignisse dieses Geräts, höchstens 400 Zeilen und 14 Tage. Gespeichert nur in diesem Browser, ohne Server-Adressen und Zugangsschlüssel.'));
+    var pre = el('pre');
+    var fmt = function (t) { var x = new Date(t); var p2 = function (n) { return (n < 10 ? '0' : '') + n; };
+      return x.getFullYear() + '-' + p2(x.getMonth() + 1) + '-' + p2(x.getDate()) + ' ' + p2(x.getHours()) + ':' + p2(x.getMinutes()) + ':' + p2(x.getSeconds()); };
+    var text = function () {
+      return ['Lesefin ' + VERSION + ' | ' + logClean(navigator.userAgent),
+        'Sichere Verbindung (https): ' + (window.isSecureContext ? 'ja' : 'nein') + ' | Fenster ' + window.innerWidth + 'x' + window.innerHeight, '']
+        .concat(logLines.map(function (l) { return fmt(l[0]) + '  ' + l[1]; })).join('\n');
+    };
+    pre.textContent = text();
+    d.appendChild(pre);
+    var close = function () { scrim.remove(); d.remove(); };
+    var actions = el('div', 'lf-actions');
+    actions.appendChild(on(btn('lf-btn lf-ghost', 'Löschen'), 'click', function () { logLines = []; store('log', null); pre.textContent = text(); }));
+    actions.appendChild(on(btn('lf-btn lf-ghost', 'Kopieren'), 'click', function () { copyText(pre.textContent, d); }));
+    actions.appendChild(on(btn('lf-btn', 'Schließen', null, 'close'), 'click', close));
+    d.appendChild(actions);
+    on(scrim, 'click', close);
+    host.appendChild(scrim);
+    host.appendChild(d);
+    pre.scrollTop = pre.scrollHeight;
+  }
+  log('Start Lesefin ' + VERSION + ' | ' + location.hash.slice(0, 80) + ' | https: ' + (window.isSecureContext ? 'ja' : 'nein'));
+  window.addEventListener('error', function (e) {
+    var t = e && e.target;
+    if (t && t !== window && (t.src || t.href)) log('Laden fehlgeschlagen: ' + String(t.src || t.href).split('?')[0]);
+    else if (e && /lesefin|foliate/i.test(String(e.filename || ''))) log('Fehler: ' + e.message + ' @' + String(e.filename).split('/').pop() + ':' + e.lineno);
+  }, true);
+  window.addEventListener('unhandledrejection', function (e) {
+    if (reader || lib) log('Abgelehnt: ' + errText(e && e.reason));
+  });
+
+  function themeRow(p, onPick) {
+    var st = state.settings;
+    var themes = el('div', 'lf-set');
+    themes.appendChild(el('span', null, 'Design'));
+    var tb = el('div', 'lf-opts');
+    [['light', '#ffffff', '#1d1d1f', 'Hell'], ['sepia', '#f4ecd8', '#4a3b2a', 'Sepia'], ['dark', '#121212', '#e8e8ea', 'Dunkel'],
+      ['custom', colorOf('appBg'), colorOf('appFg'), 'Eigene Farben']].forEach(function (t) {
+      var b = btn('lf-theme' + (st.theme === t[0] ? ' lf-sel' : ''), t[0] === 'custom' ? '✎' : 'Aa', t[3]);
+      b.style.background = t[1]; b.style.color = t[2];
+      b.setAttribute('data-theme', t[0]);
+      if (st.theme === t[0]) b.style.borderColor = 'var(--lf-accent)';
+      on(b, 'click', function () { setSetting('theme', t[0]); onPick(); });
+      tb.appendChild(b);
+    });
+    themes.appendChild(tb);
+    p.appendChild(themes);
+  }
+  // Farben einstellen; gespeichert in den Lesefin-Einstellungen des Kontos auf dem Server
+  function colorSheet(host, back) {
+    host.querySelectorAll('.lf-scrim, .lf-sheet').forEach(function (n) { n.remove(); });
+    var scrim = el('div', 'lf-scrim');
+    var p = el('div', 'lf-sheet');
+    var close = function () { scrim.remove(); p.remove(); };
+    on(scrim, 'click', close);
+    host.appendChild(scrim);
+    host.appendChild(p);
+    var render = function () {
+      p.textContent = '';
+      p.appendChild(el('h3', null, 'Farben'));
+      themeRow(p, render);
+      p.appendChild(el('div', 'lf-sub', state.settings.theme === 'custom'
+        ? 'Hintergrund-, Text- und Leistenfarben gelten im Design „Eigene Farben“. Akzent- und Markierungsfarben gelten in jedem Design.'
+        : 'Wähle oben „Eigene Farben“ (✎), damit Hintergrund, Text und Leisten deine Farben bekommen. Akzent- und Markierungsfarben gelten in jedem Design.'));
+      COLOR_FIELDS.forEach(function (f) {
+        var r = el('div', 'lf-set');
+        r.appendChild(el('span', null, f[1]));
+        var input = el('input');
+        input.type = 'color';
+        input.value = colorOf(f[0]);
+        input.setAttribute('data-color-key', f[0]);
+        input.className = 'lf-color';
+        on(input, 'input', function () {
+          var c = Object.assign({}, state.settings.colors || {});
+          c[f[0]] = input.value;
+          setSetting('colors', c);
+          // abgeleitete Farben (z. B. Text zu dunklem Hintergrund) sofort mit anzeigen
+          p.querySelectorAll('input.lf-color').forEach(function (o) { if (o !== input) o.value = colorOf(o.getAttribute('data-color-key')); });
+        });
+        r.appendChild(input);
+        p.appendChild(r);
+      });
+      var actions = el('div', 'lf-actions');
+      actions.appendChild(on(btn('lf-btn lf-ghost', 'Farben zurücksetzen'), 'click', function () { setSetting('colors', {}); render(); }));
+      actions.appendChild(on(btn('lf-btn', back ? 'Zurück' : 'Fertig'), 'click', function () { close(); if (back) back(); }));
+      p.appendChild(actions);
+    };
+    render();
+  }
+
   /* ---------- Einstellungen und Status ---------- */
   function loadConfig() {
     if (!configP) {
@@ -133,7 +277,7 @@
     statePromise = call('GET', 'Lesefin/State').then(function (s) {
       if (s) { applyState(s); store('state.' + uid(), s); }
       return state;
-    }, function () { return state; });
+    }, function (e) { log('Status laden: FEHLER ' + errText(e)); return state; });
     return statePromise;
   }
   function applyState(s) {
@@ -143,7 +287,7 @@
     applyTheme();
   }
   var saveSettingsSoon = debounce(function () {
-    call('POST', 'Lesefin/Settings', null, JSON.stringify(state.settings)).catch(function () { /* naechster Versuch beim naechsten Aendern */ });
+    call('POST', 'Lesefin/Settings', null, JSON.stringify(state.settings)).catch(function (e) { log('Einstellungen speichern: FEHLER ' + errText(e)); });
     store('state.' + uid(), state);
   }, 600);
   function setSetting(k, v) {
@@ -152,16 +296,39 @@
     applyTheme();
     if (reader) reader.applySettings();
   }
+  function isHex(v) { return /^#[0-9a-fA-F]{6}$/.test(v || ''); }
+  function colorOf(key) {
+    var v = (state.settings.colors || {})[key];
+    if (isHex(v)) return v;
+    if (key === 'accent') return isHex(config.accentColor) ? config.accentColor : '#0f6fde';
+    // Nicht gesetzte Farben folgen den gesetzten: Text passt sich hellem/dunklem Hintergrund an
+    if (key === 'appFg') return isDarkColor(colorOf('appBg')) ? '#e8e8ea' : '#1d1d1f';
+    if (key === 'bar' || key === 'readerBg') return colorOf('appBg');
+    if (key === 'readerFg') return isDarkColor(colorOf('readerBg')) ? '#d8d8da' : colorOf('appFg');
+    var f = COLOR_FIELDS.filter(function (x) { return x[0] === key; })[0];
+    return f ? f[2] : '#000000';
+  }
+  function hl(c) { return colorOf(COLORS[c] ? c : 'yellow'); }
+  function rgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }); }
+  function mix(a, b, w) {
+    var x = rgb(a), y = rgb(b);
+    return '#' + x.map(function (v, i) { return ('0' + Math.round(v * w + y[i] * (1 - w)).toString(16)).slice(-2); }).join('');
+  }
+  function isDarkColor(h) { var c = rgb(h); return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255 < 0.45; }
   function applyTheme() {
     if (!app) return;
     var t = state.settings.theme;
-    app.classList.toggle('lf-dark', t === 'dark');
+    var custom = t === 'custom';
+    var bg = colorOf('appBg'), fg = colorOf('appFg');
+    app.classList.toggle('lf-dark', t === 'dark' || (custom && isDarkColor(bg)));
     app.classList.toggle('lf-sepia', t === 'sepia');
-    if (/^#[0-9a-fA-F]{6}$/.test(config.accentColor || '')) app.style.setProperty('--lf-accent', config.accentColor);
+    var vars = { '--lf-bg': bg, '--lf-fg': fg, '--lf-bar': colorOf('bar'), '--lf-muted': mix(fg, bg, 0.62), '--lf-line': mix(fg, bg, 0.16), '--lf-card': mix(fg, bg, 0.07) };
+    Object.keys(vars).forEach(function (k) { if (custom) app.style.setProperty(k, vars[k]); else app.style.removeProperty(k); });
+    app.style.setProperty('--lf-accent', colorOf('accent'));
   }
   function saveCollections() {
     store('state.' + uid(), state);
-    return call('POST', 'Lesefin/Collections', null, state.collections).catch(function () { toast('Sammlungen konnten nicht gespeichert werden'); });
+    return call('POST', 'Lesefin/Collections', null, state.collections).catch(function (e) { log('Sammlungen speichern: FEHLER ' + errText(e)); toast('Sammlungen konnten nicht gespeichert werden'); });
   }
 
   /* ---------- Ansicht und Navigation ---------- */
@@ -232,6 +399,8 @@
     store('lastLib', libId);
     var ui = { filter: 'all', query: '', coll: null };
     lib = { id: libId, name: 'Bibliothek', items: store('items.' + libId) || [], ui: ui };
+    var t0 = Date.now();
+    log('Bibliothek ' + libId + ' öffnen (' + lib.items.length + ' Bücher aus Zwischenspeicher)');
     renderLibrary();
     // Leser-Module schon jetzt laden: das erste Oeffnen eines Buches geht dann schneller
     import(BASE + 'foliate/view.js').catch(function () { /* wird beim Oeffnen erneut versucht */ });
@@ -247,8 +416,12 @@
           People: (it.People || []).filter(function (p) { return p.Type === 'Author'; }).slice(0, 2), ImageTags: it.ImageTags };
       });
       store('items.' + libId, lib.items);
+      log('Bibliothek geladen: ' + lib.items.length + ' Bücher in ' + (Date.now() - t0) + ' ms');
       renderLibrary();
-    }, function () { if (lib && !lib.items.length) renderLibrary('Die Bibliothek konnte nicht geladen werden.'); });
+    }, function (e) {
+      log('Bibliothek laden: FEHLER ' + errText(e));
+      if (lib && !lib.items.length) renderLibrary('Die Bibliothek konnte nicht geladen werden.');
+    });
   }
 
   function progressOf(id) { return state.progress[id] || null; }
@@ -304,10 +477,13 @@
       head.appendChild(el('h1', null, lib.name));
       head.appendChild(on(btn('lf-ic', 'search', 'Suchen'), 'click', function () { ui.searching = true; renderLibrary(); }));
     }
+    var moreBtn = btn('lf-ic', 'more', 'Mehr', 'menu');
+    on(moreBtn, 'click', function () { menu(moreBtn, [['Farben anpassen', function () { colorSheet(app); }], ['Protokoll (Fehlersuche)', function () { showLog(app); }]]); });
     head.appendChild(on(btn('lf-ic', state.settings.view === 'list' ? 'grid' : 'list', state.settings.view === 'list' ? 'Rasteransicht' : 'Listenansicht'), 'click', function () {
       setSetting('view', state.settings.view === 'list' ? 'grid' : 'list');
       renderLibrary();
     }));
+    head.appendChild(moreBtn);
     root.appendChild(head);
 
     // Weiterlesen: zuletzt gelesenes, nicht beendetes Buch
@@ -444,7 +620,7 @@
       state.progress[it.Id] = { fraction: prog.fraction, updated: prog.updated };
       var local = store('book.' + it.Id);
       if (local) { local.progress = prog; store('book.' + it.Id, local); }
-      call('POST', 'Lesefin/Book/' + it.Id + '/Data', null, { progress: prog, bookmarks: [], annotations: [] }).catch(function () { toast('Nicht gespeichert'); });
+      call('POST', 'Lesefin/Book/' + it.Id + '/Data', null, { progress: prog, bookmarks: [], annotations: [] }).catch(function (e) { log('Gelesen-Status speichern: FEHLER ' + errText(e)); toast('Nicht gespeichert'); });
       renderLibrary();
     }]);
     menu(anchor, entries);
@@ -515,6 +691,7 @@
       var ext = /pdf/.test(blob.type) ? '.pdf' : '.epub';
       var file = new File([blob], (name || 'buch').replace(/[\\/:*?"<>|]/g, '') + ext, { type: blob.type });
       bookCache = [{ id: id, file: file }].concat(bookCache.filter(function (b) { return b.id !== id; })).slice(0, 2);
+      log('Datei: ' + (blob.size / 1048576).toFixed(2) + ' MB, Typ ' + (blob.type || 'unbekannt'));
       return file;
     });
   }
@@ -623,7 +800,7 @@
         data = mergeData(data, srv);
         store('book.' + id, data);
         if (JSON.stringify(mergeData(sent, srv)) === JSON.stringify(data)) { store('dirty.' + id, null); dirty = false; }
-      }, function () { saving = false; });
+      }, function (e) { saving = false; log('Lesedaten speichern: FEHLER ' + errText(e)); });
     }, 1500);
     function flushOnExit() {
       if (!dirty) return;
@@ -642,14 +819,15 @@
     /* Darstellung */
     function bookCss() {
       var st = s();
-      var dark = st.theme === 'dark', sepia = st.theme === 'sepia';
-      var fg = dark ? '#d8d8da' : sepia ? '#4a3b2a' : '#1d1d1f';
-      var bg = dark ? '#121212' : sepia ? '#f4ecd8' : '#ffffff';
+      var custom = st.theme === 'custom';
+      var bg = custom ? colorOf('readerBg') : st.theme === 'dark' ? '#121212' : st.theme === 'sepia' ? '#f4ecd8' : '#ffffff';
+      var fg = custom ? colorOf('readerFg') : st.theme === 'dark' ? '#d8d8da' : st.theme === 'sepia' ? '#4a3b2a' : '#1d1d1f';
+      var dark = isDarkColor(bg);
       var font = FONTS[st.font];
       return '@namespace epub "http://www.idpf.org/2007/ops";'
         + 'html { color-scheme: ' + (dark ? 'dark' : 'light') + '; background: ' + bg + ' !important; font-size: ' + st.fontSize + 'px !important; }'
         + 'body { font-size: ' + st.fontSize + 'px !important; }'
-        + (st.theme !== 'light' ? 'html, body, p, div, span, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dd, dt { color: ' + fg + ' !important; background-color: transparent !important; } a:link, a:visited { color: ' + (dark ? '#7fb6ff' : '#7a4b14') + ' !important; }' : '')
+        + (st.theme !== 'light' ? 'html, body, p, div, span, li, h1, h2, h3, h4, h5, h6, blockquote, td, th, dd, dt { color: ' + fg + ' !important; background-color: transparent !important; } a:link, a:visited { color: ' + (custom ? colorOf('accent') : dark ? '#7fb6ff' : '#7a4b14') + ' !important; }' : '')
         + (font ? 'body, p, div, span, li, blockquote, td, dd, h1, h2, h3, h4, h5, h6 { font-family: ' + font + ' !important; }' : '')
         + 'p, li, blockquote, dd, div { line-height: ' + st.lineHeight + ' !important; }'
         + 'p, li, blockquote, dd { text-align: ' + (st.justify ? 'justify' : 'start') + '; -webkit-hyphens: ' + (st.hyphens ? 'auto' : 'manual') + '; hyphens: ' + (st.hyphens ? 'auto' : 'manual') + '; widows: 2; orphans: 2; }'
@@ -671,12 +849,136 @@
         if (st.animated) r.setAttribute('animated', ''); else r.removeAttribute('animated');
         if (r.setStyles) r.setStyles(bookCss());
       }
-      root.classList.toggle('lf-pdf-dark', !!view.isFixedLayout && st.theme === 'dark');
+      var darkPages = view.isFixedLayout && (st.theme === 'dark' || (st.theme === 'custom' && isDarkColor(colorOf('readerBg'))));
+      root.classList.toggle('lf-pdf-dark', darkPages);
+      root.style.background = st.theme === 'custom' ? colorOf('readerBg') : '';
       var b = Math.max(40, Math.min(100, st.brightness || 100)) / 100;
-      var inv = view.isFixedLayout && st.theme === 'dark' ? ' invert(1) hue-rotate(180deg)' : '';
+      var inv = darkPages ? ' invert(1) hue-rotate(180deg)' : '';
       var sep = view.isFixedLayout && st.theme === 'sepia' ? ' sepia(.35)' : '';
       filterStyle.textContent = '#lf-app .lf-reader foliate-view::part(filter) { filter: brightness(' + b + ')' + inv + sep + '; }';
+      redrawMarks();
     };
+    // Markierungen neu zeichnen (z. B. nach dem Aendern der Markierungsfarben)
+    var lastColors = '';
+    function redrawMarks() {
+      var key = JSON.stringify(s().colors || {});
+      if (key === lastColors) return;
+      lastColors = key;
+      if (view.isFixedLayout) { Object.keys(pageDocs).forEach(function (i) { drawPdf(+i); }); return; }
+      view.renderer.getContents().forEach(function (c) {
+        live(data.annotations).forEach(function (a) { if (indexOf(a.cfi) === c.index) view.addAnnotation({ value: a.cfi, color: a.color }); });
+      });
+    }
+
+    /* PDF: foliate zeichnet dort keine Markierungen und durchsucht den Text nicht; das uebernimmt Lesefin.
+       Eine PDF-Markierung merkt sich Seite und Zeichenposition in der Textebene der Seite. */
+    var PDF_RE = /^epubcfi\(\/6\/(\d+)!\/0:(\d+)~(\d+)\)$/;
+    var pageDocs = {};
+    var bookFile = null;
+    var pdfDocP = null;
+    function isPdfMark(cfi) { return PDF_RE.test(cfi || ''); }
+    function markIndex(cfi) { var m = PDF_RE.exec(cfi || ''); return m ? m[1] / 2 - 1 : indexOf(cfi); }
+    function layerOf(doc) { return doc && doc.querySelector('.textLayer'); }
+    function layerLen(doc) {
+      var layer = layerOf(doc);
+      var copies = Math.max(1, doc.querySelectorAll('.textLayer .endOfContent').length);   // jede Neuberechnung haengt die Textebene erneut an
+      return Math.floor(layer.textContent.length / copies);
+    }
+    function offsetIn(doc, node, off) {
+      var r = doc.createRange();
+      r.setStart(layerOf(doc), 0);
+      r.setEnd(node, off);
+      return r.toString().length;
+    }
+    function pdfCfi(index, range) {
+      var doc = range.startContainer.ownerDocument;
+      var len = layerLen(doc) || 1;
+      var a = offsetIn(doc, range.startContainer, range.startOffset), b = offsetIn(doc, range.endContainer, range.endOffset);
+      var k = Math.floor(a / len);
+      return 'epubcfi(/6/' + (index + 1) * 2 + '!/0:' + (a - k * len) + '~' + (b - k * len) + ')';
+    }
+    function pdfRange(doc, a, b) {
+      var layer = layerOf(doc);
+      if (!layer) return null;
+      var len = layerLen(doc);
+      var base = layer.textContent.length - len - (layer.textContent.length - len * Math.max(1, doc.querySelectorAll('.textLayer .endOfContent').length));
+      base = Math.max(0, base);
+      var walker = doc.createTreeWalker(layer, NodeFilter.SHOW_TEXT);
+      var pos = 0, n, r = doc.createRange(), started = false;
+      while ((n = walker.nextNode())) {
+        var end = pos + n.length;
+        if (!started && base + a < end) { r.setStart(n, base + a - pos); started = true; }
+        if (started && base + b <= end) { r.setEnd(n, base + b - pos); return r; }
+        pos = end;
+      }
+      return null;
+    }
+    function drawPdf(index) {
+      var doc = pageDocs[index];
+      if (!doc || !doc.defaultView || !layerOf(doc)) return;
+      var old = doc.querySelector('svg.lf-pdf-hl');
+      if (old) old.remove();
+      doc.__lfHits = [];
+      var marks = live(data.annotations).filter(function (a) { return isPdfMark(a.cfi) && markIndex(a.cfi) === index; });
+      if (!marks.length) return;
+      var NS = 'http://www.w3.org/2000/svg';
+      var svg = doc.createElementNS(NS, 'svg');
+      svg.setAttribute('class', 'lf-pdf-hl');
+      svg.setAttribute('style', 'position:absolute;left:0;top:0;width:100px;height:100px;overflow:visible;pointer-events:none;mix-blend-mode:multiply');
+      layerOf(doc).before(svg);
+      var box = svg.getBoundingClientRect();
+      var k = box.width / 100 || 1;
+      marks.forEach(function (a) {
+        var m = PDF_RE.exec(a.cfi);
+        var range = pdfRange(doc, +m[2], +m[3]);
+        if (!range) return;
+        var rects = Array.prototype.slice.call(range.getClientRects());
+        doc.__lfHits.push({ a: a, range: range, rects: rects });
+        rects.forEach(function (r) {
+          var e = doc.createElementNS(NS, 'rect');
+          var under = a.color === 'underline';
+          e.setAttribute('x', (r.left - box.left) / k);
+          e.setAttribute('y', (under ? r.bottom - 2 * k - box.top : r.top - box.top) / k);
+          e.setAttribute('width', r.width / k);
+          e.setAttribute('height', under ? 2 : r.height / k);
+          e.setAttribute('fill', hl(a.color));
+          e.setAttribute('fill-opacity', under ? '1' : '0.4');
+          svg.appendChild(e);
+        });
+      });
+    }
+    function pdfHit(doc, x, y) {
+      var hits = doc.__lfHits || [];
+      for (var i = hits.length - 1; i >= 0; i--) {
+        for (var j = 0; j < hits[i].rects.length; j++) {
+          var r = hits[i].rects[j];
+          if (x >= r.left && x <= r.right && y >= r.top && y <= r.bottom) return hits[i];
+        }
+      }
+      return null;
+    }
+    function isPdfBook() { return !!bookFile && /pdf/i.test(bookFile.type || bookFile.name); }
+    async function* pdfSearch(q) {
+      if (!pdfDocP) {
+        pdfDocP = bookFile.arrayBuffer().then(function (buf) {
+          return globalThis.pdfjsLib.getDocument({ data: buf, isEvalSupported: false,
+            cMapUrl: BASE + 'foliate/vendor/pdfjs/cmaps/', standardFontDataUrl: BASE + 'foliate/vendor/pdfjs/standard_fonts/' }).promise;
+        });
+      }
+      var pdf = await pdfDocP;
+      var needle = q.toLocaleLowerCase();
+      for (var i = 1; i <= pdf.numPages; i++) {
+        var tc = await (await pdf.getPage(i)).getTextContent();
+        var text = tc.items.map(function (it) { return it.str + (it.hasEOL ? ' ' : ''); }).join('').replace(/\s+/g, ' ');
+        var low = text.toLocaleLowerCase(), subitems = [], at = low.indexOf(needle);
+        while (at >= 0 && subitems.length < 50) {
+          subitems.push({ cfi: i - 1, excerpt: { pre: text.slice(Math.max(0, at - 40), at), match: text.substr(at, q.length), post: text.substr(at + q.length, 40) } });
+          at = low.indexOf(needle, at + needle.length);
+        }
+        if (subitems.length) yield { label: 'Seite ' + i, subitems: subitems };
+      }
+      yield 'done';
+    }
 
     /* Seiten und Tippen */
     function zoneTap(x) {
@@ -689,9 +991,10 @@
     }
     function frameOffset(doc) {
       var fr = doc.defaultView && doc.defaultView.frameElement;
-      var r = fr ? fr.getBoundingClientRect() : { left: 0, top: 0 };
+      var r = fr ? fr.getBoundingClientRect() : { left: 0, top: 0, width: 1 };
       var base = root.getBoundingClientRect();
-      return { x: r.left - base.left, y: r.top - base.top };
+      var k = fr && fr.offsetWidth ? r.width / fr.offsetWidth : 1;   // feste Seiten koennen skaliert dargestellt werden
+      return { x: r.left - base.left, y: r.top - base.top, k: k };
     }
     var wheelAt = 0;
     function onWheel(e) {
@@ -724,9 +1027,9 @@
       var off = frameOffset(doc);
       root.appendChild(p);
       var w = p.offsetWidth, h = p.offsetHeight;
-      var x = off.x + rect.left + rect.width / 2 - w / 2;
-      var y = off.y + rect.top - h - 12;
-      if (y < 56) y = off.y + rect.bottom + 12;
+      var x = off.x + (rect.left + rect.width / 2) * off.k - w / 2;
+      var y = off.y + rect.top * off.k - h - 12;
+      if (y < 56) y = off.y + rect.bottom * off.k + 12;
       p.style.left = Math.max(8, Math.min(x, root.clientWidth - w - 8)) + 'px';
       p.style.top = Math.max(8, Math.min(y, root.clientHeight - h - 8)) + 'px';
     }
@@ -735,7 +1038,7 @@
         var d = btn('lf-dot' + (current === c ? ' lf-sel' : ''), c === 'underline' ? 'U' : '', c === 'underline' ? 'Unterstreichen' : 'Markieren');
         d.setAttribute('data-color', c);
         if (c === 'underline') { d.style.textDecoration = 'underline'; d.style.background = 'transparent'; d.style.fontWeight = '700'; }
-        else d.style.background = COLORS[c];
+        else d.style.background = hl(c);
         on(d, 'click', function () { pick(c); });
         p.appendChild(d);
       });
@@ -757,20 +1060,20 @@
       placePop(pop, range.getBoundingClientRect(), doc);
     }
     function deselect() { try { view.deselect(); } catch (e) { /* nichts ausgewaehlt */ } selection = null; }
-    function copy(text) {
-      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { toast('Kopiert'); }, function () {});
-    }
+    function copy(text) { copyText(text, root); }
     function addHighlight(color) {
       if (!selection) return null;
       var sel = selection;
       var loc = view.getProgressOf(sel.index, sel.range);
       var now = Date.now();
+      var pdfText = view.isFixedLayout && layerOf(sel.doc);
       var a = {
-        id: newId(), cfi: view.getCFI(sel.index, sel.range), text: sel.text.slice(0, 2000), color: color, note: null,
-        label: (loc.tocItem && loc.tocItem.label) || '', fraction: (view.lastLocation && view.lastLocation.fraction) || 0, created: now, updated: now, deleted: false
+        id: newId(), cfi: pdfText ? pdfCfi(sel.index, sel.range) : view.getCFI(sel.index, sel.range), text: sel.text.slice(0, 2000), color: color, note: null,
+        label: (loc.tocItem && loc.tocItem.label) || (view.isFixedLayout ? 'Seite ' + (sel.index + 1) : ''),
+        fraction: (view.lastLocation && view.lastLocation.fraction) || 0, created: now, updated: now, deleted: false
       };
       data.annotations.push(a);
-      view.addAnnotation({ value: a.cfi, color: a.color });
+      showMark(a);
       persist();
       hidePop();
       deselect();
@@ -782,7 +1085,7 @@
       pop = el('div', 'lf-pop');
       colorDots(pop, a.color, function (c) {
         a.color = c; a.updated = Date.now();
-        view.addAnnotation({ value: a.cfi, color: c });
+        showMark(a);
         persist(); hidePop();
       });
       pop.appendChild(on(btn(null, a.note ? 'Notiz ändern' : 'Notiz'), 'click', function () { hidePop(); editNote(a); }));
@@ -792,8 +1095,11 @@
     }
     function removeAnnotation(a) {
       a.deleted = true; a.updated = Date.now();
-      view.deleteAnnotation({ value: a.cfi });
+      if (isPdfMark(a.cfi)) drawPdf(markIndex(a.cfi)); else view.deleteAnnotation({ value: a.cfi });
       persist();
+    }
+    function showMark(a) {
+      if (isPdfMark(a.cfi)) drawPdf(markIndex(a.cfi)); else view.addAnnotation({ value: a.cfi, color: a.color });
     }
     function editNote(a, after) {
       dialog('Notiz', 'textarea', a.note || '', function (v) {
@@ -840,7 +1146,7 @@
         var loc = view.lastLocation;
         if (!loc) return;
         var text = loc.range ? loc.range.toString().replace(/\s+/g, ' ').trim().slice(0, 140) : '';
-        data.bookmarks.push({ id: newId(), cfi: loc.cfi, text: text, label: (loc.tocItem && loc.tocItem.label) || '',
+        data.bookmarks.push({ id: newId(), cfi: loc.cfi, text: text, label: (loc.tocItem && loc.tocItem.label) || (view.isFixedLayout ? 'Seite ' + (indexOf(loc.cfi) + 1) : ''),
           fraction: loc.fraction || 0, created: now, updated: now, deleted: false });
         toast('Lesezeichen gesetzt');
       }
@@ -862,7 +1168,10 @@
       root.appendChild(p);
       return p;
     }
-    function jump(target) { closePanels(); chrome(false); view.goTo(target); }
+    function jump(target) {
+      closePanels(); chrome(false);
+      view.goTo(typeof target === 'string' && isPdfMark(target) ? markIndex(target) : target);
+    }
 
     function openContents(tab) {
       var p = panel('lf-side');
@@ -904,7 +1213,7 @@
       list.slice().sort(function (a, b) { return (a.fraction || 0) - (b.fraction || 0); }).forEach(function (m) {
         var row = el('div', 'lf-note');
         var sw = el('div', 'lf-swatch');
-        sw.style.background = isNote ? COLORS[m.color] || COLORS.yellow : 'var(--lf-accent)';
+        sw.style.background = isNote ? hl(m.color) : 'var(--lf-accent)';
         row.appendChild(sw);
         var b = el('div', 'lf-body');
         b.appendChild(el('div', 'lf-sub', [m.label, pct(m.fraction)].filter(Boolean).join(' · ')));
@@ -947,7 +1256,7 @@
         body.appendChild(status);
         var count = 0;
         (async function () {
-          for await (var r of view.search({ query: q })) {
+          for await (var r of (isPdfBook() ? pdfSearch(q) : view.search({ query: q }))) {
             if (my !== runId || !root.isConnected) return;
             if (r === 'done') break;
             if (!r.subitems) continue;
@@ -994,19 +1303,9 @@
           r.appendChild(box);
           p.appendChild(r);
         };
-        var themes = el('div', 'lf-set');
-        themes.appendChild(el('span', null, 'Hintergrund'));
-        var tb = el('div', 'lf-opts');
-        [['light', '#ffffff', '#1d1d1f', 'Hell'], ['sepia', '#f4ecd8', '#4a3b2a', 'Sepia'], ['dark', '#121212', '#e8e8ea', 'Dunkel']].forEach(function (t) {
-          var b = btn('lf-theme' + (st.theme === t[0] ? ' lf-sel' : ''), 'Aa', t[3]);
-          b.style.background = t[1]; b.style.color = t[2];
-          b.setAttribute('data-theme', t[0]);
-          if (st.theme === t[0]) b.style.borderColor = 'var(--lf-accent)';
-          on(b, 'click', function () { setSetting('theme', t[0]); render(); });
-          tb.appendChild(b);
-        });
-        themes.appendChild(tb);
-        p.appendChild(themes);
+        themeRow(p, render);
+        p.appendChild(on(btn('lf-btn lf-ghost', 'Farben anpassen …', null, 'colors'), 'click', function () { colorSheet(root, openSettings); }));
+        p.lastChild.style.margin = '6px 0 4px';
 
         if (!view.isFixedLayout) {
           var size = el('div', 'lf-set');
@@ -1038,6 +1337,8 @@
         on(range, 'input', function () { setSetting('brightness', parseInt(range.value, 10)); });
         br.appendChild(range);
         p.appendChild(br);
+        p.appendChild(on(btn('lf-btn lf-ghost', 'Protokoll (Fehlersuche)', null, 'log'), 'click', function () { closePanels(); showLog(root); }));
+        p.lastChild.style.marginTop = '14px';
       };
       render();
     }
@@ -1065,6 +1366,12 @@
     function onLoad(e) {
       var doc = e.detail.doc, index = e.detail.index;
       docs.set(doc, index);
+      if (view.isFixedLayout) {
+        pageDocs[index] = doc;
+        var layer = layerOf(doc);
+        // Die Textebene entsteht erst nach dem Laden (und bei jeder Groessenaenderung neu): danach zeichnen
+        if (layer) new MutationObserver(debounce(function () { drawPdf(index); }, 150)).observe(layer, { childList: true });
+      }
       doc.addEventListener('keydown', onKey);
       doc.addEventListener('wheel', onWheel, { passive: true });
       doc.addEventListener('click', function (ev) {
@@ -1072,7 +1379,9 @@
         var sel = doc.getSelection();
         if (sel && !sel.isCollapsed) return;
         var off = frameOffset(doc);
-        var x = off.x + ev.clientX;
+        var x = off.x + ev.clientX * off.k;
+        var hit = view.isFixedLayout && pdfHit(doc, ev.clientX, ev.clientY);
+        if (hit) { lastAnnotationTap = Date.now(); showAnnotationPop(hit.a, doc, hit.range); return; }
         setTimeout(function () { zoneTap(x); }, 30);
       });
       var check = function () {
@@ -1096,8 +1405,8 @@
     function onDrawAnnotation(e) {
       var d = e.detail;
       var color = d.annotation.color;
-      if (color === 'underline') d.draw(Overlayer.underline, { color: getComputedStyle(app).getPropertyValue('--lf-accent').trim() || COLORS.underline, width: 2 });
-      else d.draw(Overlayer.highlight, { color: COLORS[color] || COLORS.yellow });
+      if (color === 'underline') d.draw(Overlayer.underline, { color: hl('underline'), width: 2 });
+      else d.draw(Overlayer.highlight, { color: hl(color) });
     }
     function onShowAnnotation(e) {
       lastAnnotationTap = Date.now();
@@ -1114,15 +1423,27 @@
       d.data = Promise.resolve(d.data).then(function (x) { return typeof x === 'string' ? cleanMarkup(x, d.type) : x; });
     };
 
+    // Jeder Schritt landet mit Dauer oder Fehlergrund im Protokoll; die Fehlermeldung nennt den Schritt.
+    var t0 = Date.now();
+    var step = function (name, p) {
+      var s0 = Date.now();
+      return Promise.resolve(p).then(function (v) { log(name + ': ok (' + (Date.now() - s0) + ' ms)'); return v; }, function (e) {
+        var msg = name + ': ' + errText(e);
+        log(msg.replace(': ', ': FEHLER '));
+        throw new Error(msg);
+      });
+    };
+    log('Buch öffnen: ' + id + ' „' + (item.Name || '') + '“');
     Promise.all([
-      import(BASE + 'foliate/view.js'),
-      import(BASE + 'foliate/overlayer.js'),
-      fetchBook(id, item.Name),
-      call('GET', 'Lesefin/Book/' + id + '/Data').catch(function () { return null; }),
+      step('Lese-Modul laden', import(BASE + 'foliate/view.js')),
+      step('Markierungs-Modul laden', import(BASE + 'foliate/overlayer.js')),
+      step('Datei laden', fetchBook(id, item.Name)),
+      step('Lesedaten laden', call('GET', 'Lesefin/Book/' + id + '/Data')).catch(function () { return null; }),
       statePromise || loadState()
     ]).then(function (r) {
       if (closed) return;
       Overlayer = r[1].Overlayer;
+      bookFile = r[2];
       data = mergeData(data, r[3]);
       if (dirty) saveSoon();
       view = self.view = document.createElement('foliate-view');
@@ -1137,25 +1458,32 @@
         if (/^https?:/i.test(href)) window.open(href, '_blank', 'noopener');
       });
       root.insertBefore(view, loading);
-      return makeBook(r[2]).then(function (book) {
+      return step('Buch erkennen', makeBook(r[2])).then(function (book) {
+        log('Format: ' + (book.rendition && book.rendition.layout === 'pre-paginated' ? 'feste Seiten (PDF/Comic)' : 'umbrechend (EPUB)') + ', ' + book.sections.length + ' Abschnitte');
         if (book.transformTarget) book.transformTarget.addEventListener('data', transform);
-        return view.open(book);
+        return step('Buch anzeigen', view.open(book));
       });
     }).then(function () {
       if (closed || !view) return;
       self.applySettings();
       if (view.book.metadata && view.book.metadata.title && !item.Name) title.textContent = view.book.metadata.title;
       var last = data.progress && data.progress.cfi;
-      return view.init({ lastLocation: last || null }).catch(function () { return view.init({ lastLocation: null }); });
+      return step('Leseposition setzen', view.init({ lastLocation: last || null })).catch(function () {
+        log('Leseposition passt nicht zum Buch, Start am Anfang');
+        return view.init({ lastLocation: null });
+      });
     }).then(function () {
       if (closed || !view) return;
       self.ready = true;
+      log('Buch bereit nach ' + (Date.now() - t0) + ' ms');
       loading.remove();
     }).catch(function (err) {
       if (closed) return;
       if (window.console) console.error('Lesefin', err);
       loading.textContent = '';
       loading.appendChild(el('div', null, 'Das Buch konnte nicht geöffnet werden.'));
+      loading.appendChild(el('div', 'lf-err', logClean(errText(err))));
+      loading.appendChild(on(btn('lf-btn lf-ghost', 'Protokoll anzeigen', null, 'log'), 'click', function () { showLog(root); }));
       loading.appendChild(on(btn('lf-btn', 'Zurück'), 'click', function () { self.leave(); }));
     });
 

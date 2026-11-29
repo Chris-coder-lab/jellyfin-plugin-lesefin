@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.0.1.0
+- **Protokoll zur Fehlersuche:** Neu im Drei-Punkte-Menü der Bibliothek, in „Darstellung“ im Reader und auf der Fehlerseite. Es zeichnet jeden Schritt beim Öffnen eines Buches mit Dauer oder Fehlergrund auf (Lese-Modul, Datei mit Größe und Typ, Lesedaten, Format, Anzeige, Leseposition), außerdem Fehler beim Laden der Bibliothek und beim Speichern. Gespeichert wird nur im Browser des Geräts, höchstens 400 Zeilen und 14 Tage, ohne Server-Adressen und Zugangsschlüssel. Fehler werden sofort gesichert und sind auch nach dem Neuladen noch da. Kopieren und Löschen sind möglich.
+- **Fehlerseite nennt den Grund:** Statt nur „Das Buch konnte nicht geöffnet werden“ steht dort jetzt, welcher Schritt gescheitert ist und warum (z. B. „Datei laden: HTTP 404“).
+- **PDF vollständig:** In PDFs lassen sich jetzt Textstellen markieren (Farben, Unterstreichen, Notiz), die Markierungen werden auf der Seite gezeichnet und nach dem Neuladen wieder angezeigt. Antippen öffnet Farbe ändern, Notiz und Löschen. Die Volltextsuche durchsucht auch PDFs, ein Treffer springt zur Seite. Lesezeichen und Notizen zeigen bei PDFs die Seitenzahl. Voraussetzung ist eine PDF mit Textebene; reine Bild-Scans haben keinen markierbaren Text.
+- **Eigene Farben pro Konto:** Neues Design „Eigene Farben“ mit frei wählbarer Akzentfarbe, App-Hintergrund, App-Text, Leisten, Buch-Hintergrund, Buch-Text und den fünf Markierungsfarben. Akzent- und Markierungsfarben gelten in jedem Design. Nicht gesetzte Farben passen sich an (z. B. heller Text auf dunklem Hintergrund). Erreichbar im Reader unter „Aa“ → „Farben anpassen …“ und in der Bibliothek im Drei-Punkte-Menü. Gespeichert wird auf dem Server im Konto, also auf allen Geräten gleich.
+- **Kopieren auch ohne https:** Text kopieren funktioniert jetzt auch, wenn Jellyfin über http aufgerufen wird.
+
 ## 1.0.0.0
 - Erste Version: Bücher-Bibliothek mit Weiterlesen, Filtern, Sortierung, Suche und Sammlungen.
 - Reader für EPUB und PDF: Blättern per Tippen, Wischen, Pfeiltasten und Mausrad, Inhaltsverzeichnis, Volltextsuche.

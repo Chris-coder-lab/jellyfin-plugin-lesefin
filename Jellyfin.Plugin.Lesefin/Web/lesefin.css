@@ -135,3 +135,13 @@
 .lf-menu button { display: block; width: 100%; text-align: left; padding: 12px 16px !important; }
 .lf-menu button:hover { background: var(--lf-card) !important; }
 .lf-toast { position: absolute; left: 50%; bottom: 90px; transform: translateX(-50%); z-index: 10; background: #2c2c2e; color: #fff; padding: 10px 16px; border-radius: 20px; font-size: 14px; }
+
+/* Protokoll und Fehlermeldung */
+.lf-log { width: min(760px, 94vw) !important; }
+.lf-log .lf-sub { white-space: normal; }
+.lf-log pre { max-height: 55vh; overflow: auto; margin: 10px 0 0; padding: 10px; border-radius: 8px; background: var(--lf-card);
+  font: 12px/1.45 ui-monospace, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
+.lf-err { max-width: 90%; text-align: center; font-size: 13px; color: var(--lf-muted); word-break: break-word; }
+.lf-color { width: 56px; height: 34px; padding: 2px !important; cursor: pointer; }
+.lf-sheet .lf-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.lf-sheet .lf-sub { white-space: normal; margin: 6px 0; }
