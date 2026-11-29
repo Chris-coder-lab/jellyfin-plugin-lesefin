@@ -2,11 +2,20 @@
   {
     "guid": "4c7e2b1d-9a5f-4e83-b6d2-1f0a8c3e5d97",
     "name": "Lesefin",
-    "description": "",
-    "overview": "",
+    "description": "E-Book-Reader fuer Jellyfin 12: EPUB und PDF lesen, markieren, Notizen, Lesezeichen, Fortschritt auf allen Geraeten.",
+    "overview": "Lesefin macht aus der Buecher-Bibliothek eine Lese-App im Stil eines E-Book-Readers: Bibliothek mit Weiterlesen und Sammlungen, Reader mit Schrift-, Rand- und Hintergrund-Einstellungen, Markierungen in Farben, Notizen, Lesezeichen, Volltextsuche. Fortschritt und Notizen werden pro Benutzer auf dem Server gespeichert. Nur fuer Jellyfin 12.x.",
     "owner": "Chris-coder-lab",
     "category": "General",
     "imageUrl": "",
-    "versions": []
+    "versions": [
+      {
+        "targetAbi": "12.0.0.0",
+        "checksum": "BA20BC5546C37EDB1C428969BCF21077",
+        "changelog": "- Erste Version: Bücher-Bibliothek mit Weiterlesen, Filtern, Sortierung, Suche und Sammlungen.\n- Reader für EPUB und PDF: Blättern per Tippen, Wischen, Pfeiltasten und Mausrad, Inhaltsverzeichnis, Volltextsuche.\n- Markierungen in vier Farben und Unterstreichen, Notizen, Lesezeichen.\n- Darstellung: Hintergrund Hell/Sepia/Dunkel, Schriftgröße, Schriftart, Zeilenabstand, Ränder, Blocksatz, Silbentrennung, Blättern oder Scrollen, Helligkeit.\n- Fortschritt, Markierungen, Notizen, Lesezeichen, Sammlungen und Einstellungen werden pro Benutzer auf dem Server gespeichert und auf allen Geräten zusammengeführt.",
+        "sourceUrl": "https://github.com/Chris-coder-lab/jellyfin-plugin-lesefin/releases/download/v1.0.0.0/lesefin_1.0.0.0.zip",
+        "timestamp": "2026-11-29T09:18:50Z",
+        "version": "1.0.0.0"
+      }
+    ]
   }
 ]
