@@ -1,5 +1,8 @@
 # Änderungen
 
+## 1.0.5.0
+- **Android-App bekommt nach einem Update die neuen Reader-Dateien („this.renderer.open is not a function“):** Die Reader-Dateien wurden einen Tag lang zwischengespeichert, und ihre Adresse enthielt keine Version. Die App hat deshalb nach dem Update auf 1.0.4.0 noch die alte `view.js` benutzt. Die Adresse enthält jetzt die Plugin-Version (`/Lesefin/foliate/v1.0.5.0/…`), jedes Update lädt also automatisch die passenden Dateien.
+
 ## 1.0.4.0
 - **Bücher öffnen auch in der Android-App:** Die Korrektur aus 1.0.3.0 griff nur, wenn jellyfin-web seinen alten Polyfill webcomponents.js 0.7 vor Lesefin lädt (so im Browser). In der Android-App kommt er erst danach und machte den Reader wieder zu einem leeren Element („view.open is not a function“). Reader- und Seiten-Elemente werden jetzt ohne document.createElement erzeugt, unabhängig von der Reihenfolge. Der Browser-Test prüft beide Reihenfolgen.
 

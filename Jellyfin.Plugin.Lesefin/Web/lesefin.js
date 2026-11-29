@@ -130,6 +130,9 @@
      Zeilen werden vor dem Speichern bereinigt: keine Server-Adressen, keine Zugangsschluessel, Kennungen gekuerzt. */
   var VERSION = (/[?&]v=([^&]+)/.exec(SCRIPT || '') || [])[1] || '?';
   var logLines = store('log') || [];
+  // Reader-Dateien mit Version im Pfad: Browser und App-Webansichten halten sie einen Tag im Cache, nach einem Update
+  // bekamen sie sonst noch alte Dateien. Relative Importe zwischen den Dateien behalten den Versions-Abschnitt.
+  var FOLIATE = BASE + 'foliate/v' + (/^\d+(\.\d+)*$/.test(VERSION) ? VERSION : '0') + '/';
   function logClean(msg) {
     return String(msg == null ? '' : msg)
       .replace(/https?:\/\/[^\/\s"']+/gi, '')
@@ -403,7 +406,7 @@
     log('Bibliothek ' + libId + ' öffnen (' + lib.items.length + ' Bücher aus Zwischenspeicher)');
     renderLibrary();
     // Leser-Module schon jetzt laden: das erste Oeffnen eines Buches geht dann schneller
-    import(BASE + 'foliate/view.js').catch(function () { /* wird beim Oeffnen erneut versucht */ });
+    import(FOLIATE + 'view.js').catch(function () { /* wird beim Oeffnen erneut versucht */ });
     resolveItem(libId).then(function (it) { if (lib && lib.id === libId && it) { lib.name = it.Name; renderLibrary(); } }, function () {});
     Promise.all([
       call('GET', 'Items', { ParentId: libId, UserId: uid(), IncludeItemTypes: 'Book', Recursive: true, SortBy: 'SortName',
@@ -989,7 +992,7 @@
       if (!pdfDocP) {
         pdfDocP = bookFile.arrayBuffer().then(function (buf) {
           return globalThis.pdfjsLib.getDocument({ data: buf, isEvalSupported: false,
-            cMapUrl: BASE + 'foliate/vendor/pdfjs/cmaps/', standardFontDataUrl: BASE + 'foliate/vendor/pdfjs/standard_fonts/' }).promise;
+            cMapUrl: FOLIATE + 'vendor/pdfjs/cmaps/', standardFontDataUrl: FOLIATE + 'vendor/pdfjs/standard_fonts/' }).promise;
         });
       }
       var pdf = await pdfDocP;
@@ -1464,8 +1467,8 @@
     };
     log('Buch öffnen: ' + id + ' „' + (item.Name || '') + '“');
     Promise.all([
-      step('Lese-Modul laden', import(BASE + 'foliate/view.js')),
-      step('Markierungs-Modul laden', import(BASE + 'foliate/overlayer.js')),
+      step('Lese-Modul laden', import(FOLIATE + 'view.js')),
+      step('Markierungs-Modul laden', import(FOLIATE + 'overlayer.js')),
       step('Datei laden', fetchBook(id, item.Name)),
       step('Lesedaten laden', call('GET', 'Lesefin/Book/' + id + '/Data')).catch(function () { return null; }),
       statePromise || loadState()
@@ -1523,7 +1526,7 @@
 
     // Buchobjekt selbst erzeugen, damit der Inhalt vor dem Anzeigen gesaeubert werden kann
     function makeBook(file) {
-      return import(BASE + 'foliate/view.js').then(function (m) { return m.makeBook(file); });
+      return import(FOLIATE + 'view.js').then(function (m) { return m.makeBook(file); });
     }
 
     this.close = function () {

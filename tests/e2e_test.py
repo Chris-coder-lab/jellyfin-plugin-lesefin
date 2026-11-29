@@ -67,6 +67,8 @@ def main():
             page.locator('.lf-book', has_text='Der Wal').first.click()
             page.wait_for_function('window.Lesefin && Lesefin.reader && Lesefin.reader.ready', timeout=10000)
             assert page.evaluate('window.__lfEvil') is None, 'Script im Buch wurde ausgeführt'
+            urls = page.evaluate("performance.getEntriesByType('resource').map(e => e.name).filter(n => n.indexOf('/Lesefin/foliate/') >= 0)")
+            assert urls and all('/Lesefin/foliate/v1.0.0.0/' in u for u in urls), 'Reader-Dateien ohne Version: ' + str([u for u in urls if '/v1.0.0.0/' not in u][:3])
             shot(page, '2-reader')
 
             # 3. Blättern speichert den Fortschritt

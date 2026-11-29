@@ -53,7 +53,22 @@ public class LesefinController : ControllerBase
     [AllowAnonymous]
     [ResponseCache(Duration = 86400)]
     public IActionResult Foliate(string path) =>
-        path.Contains("..", StringComparison.Ordinal) ? NotFound() : Embedded("foliate/" + path);
+        path.Contains("..", StringComparison.Ordinal) ? NotFound() : Embedded("foliate/" + WithoutVersion(path));
+
+    /// <summary>Removes the leading version segment (e.g. "v1.0.5.0/") the client adds so caches never mix versions.</summary>
+    /// <param name="path">Requested path.</param>
+    /// <returns>The path inside the library.</returns>
+    public static string WithoutVersion(string path)
+    {
+        var slash = path.IndexOf('/', StringComparison.Ordinal);
+        if (slash < 2 || path[0] != 'v')
+        {
+            return path;
+        }
+
+        var segment = path[1..slash];
+        return segment.Split('.').All(p => p.Length > 0 && p.All(char.IsAsciiDigit)) ? path[(slash + 1)..] : path;
+    }
 
     /// <summary>Gets the public client configuration.</summary>
     [HttpGet("Config")]

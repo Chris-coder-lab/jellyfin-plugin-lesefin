@@ -87,7 +87,7 @@ window.ApiClient = {
     o.contentType ? { 'Content-Type': o.contentType } : {}) }).then(function (r) { if (!r.ok) throw r; return r; }); }
 };
 </script>
-<link rel="stylesheet" href="../Lesefin/client.css?v=t"><script defer src="../Lesefin/client.js?v=t"></script>
+<link rel="stylesheet" href="../Lesefin/client.css?v=1.0.0.0"><script defer src="../Lesefin/client.js?v=1.0.0.0"></script>
 </body></html>'''
 
 
@@ -136,7 +136,8 @@ class H(BaseHTTPRequestHandler):
         if path == '/Lesefin/client.css':
             return self.send(200, open(os.path.join(ROOT, 'lesefin.css'), 'rb').read(), 'text/css')
         if path.startswith('/Lesefin/foliate/'):
-            f = os.path.normpath(os.path.join(ROOT, 'foliate', path[len('/Lesefin/foliate/'):]))
+            rel = re.sub(r'^v\d+(\.\d+)*/', '', path[len('/Lesefin/foliate/'):])   # Versions-Abschnitt wie im Plugin
+            f = os.path.normpath(os.path.join(ROOT, 'foliate', rel))
             if not os.path.isfile(f):
                 return self.send(404)
             t = 'application/javascript' if f.endswith(('.js', '.mjs')) else 'text/css' if f.endswith('.css') else 'application/octet-stream'
