@@ -10,10 +10,10 @@
     "versions": [
       {
         "targetAbi": "12.0.0.0",
-        "checksum": "E2B272166490D0A778A46B7357253E14",
+        "checksum": "8D4E3A8B5A6ED8B3AA3E045833E137EE",
         "changelog": "- **PDFs aus Verlagen öffnen wieder:** Viele PDFs enthalten Lesezeichen ohne gültiges Ziel, z. B. Web-Links oder Verweise, die PDF.js nicht auflösen kann. Beim Öffnen liest der Reader alle Lesezeichen ein, und schon ein einziger solcher Eintrag ließ das Buch nach „Buch erkennen“ scheitern oder hängen. Solche Einträge werden jetzt übersprungen (höchstens 4 s Wartezeit, danach ohne weiteres Warten) und im Protokoll gezählt. Das Inhaltsverzeichnis zeigt sie weiter an, nur ohne Sprungziel.\n- **Protokoll:** Dauert ein Schritt beim Öffnen länger als 15 s, steht das im Protokoll („läuft seit 15 s …“).",
         "sourceUrl": "https://github.com/Chris-coder-lab/jellyfin-plugin-lesefin/releases/download/v1.0.2.0/lesefin_1.0.2.0.zip",
-        "timestamp": "2026-11-29T13:09:39Z",
+        "timestamp": "2026-11-29T13:16:31Z",
         "version": "1.0.2.0"
       },
       {
