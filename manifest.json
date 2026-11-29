@@ -10,6 +10,14 @@
     "versions": [
       {
         "targetAbi": "12.0.0.0",
+        "checksum": "796B4E37D642DF522FF6C2FA5BED1DCD",
+        "changelog": "- **Bücher öffnen auch in der Android-App:** Die Korrektur aus 1.0.3.0 griff nur, wenn jellyfin-web seinen alten Polyfill webcomponents.js 0.7 vor Lesefin lädt (so im Browser). In der Android-App kommt er erst danach und machte den Reader wieder zu einem leeren Element („view.open is not a function“). Reader- und Seiten-Elemente werden jetzt ohne document.createElement erzeugt, unabhängig von der Reihenfolge. Der Browser-Test prüft beide Reihenfolgen.",
+        "sourceUrl": "https://github.com/Chris-coder-lab/jellyfin-plugin-lesefin/releases/download/v1.0.4.0/lesefin_1.0.4.0.zip",
+        "timestamp": "2026-11-29T21:52:07Z",
+        "version": "1.0.4.0"
+      },
+      {
+        "targetAbi": "12.0.0.0",
         "checksum": "8C26DDB03FEB3048FA03618F5D528F8A",
         "changelog": "- **Bücher öffnen in Jellyfin wieder („view.open is not a function“):** jellyfin-web lädt für seine eigenen Eingabefelder den alten Polyfill webcomponents.js 0.7, und der ersetzt document.createElement. Dadurch blieb der Reader ein leeres Element, und jedes Buch (EPUB und PDF) brach nach „Buch erkennen“ ab. Die Reader-Elemente werden jetzt direkt über ihre Klasse erzeugt. Der Browser-Test lädt denselben Polyfill wie Jellyfin, damit das nicht wieder passiert.\n- **Protokoll:** Bricht das Öffnen ab, steht der Grund jetzt auch im Protokoll („Öffnen abgebrochen: …“), nicht nur auf der Fehlerseite.",
         "sourceUrl": "https://github.com/Chris-coder-lab/jellyfin-plugin-lesefin/releases/download/v1.0.3.0/lesefin_1.0.3.0.zip",
