@@ -1510,6 +1510,7 @@
     }).catch(function (err) {
       if (closed) return;
       if (window.console) console.error('Lesefin', err);
+      log('Öffnen abgebrochen: ' + errText(err));
       loading.textContent = '';
       loading.appendChild(el('div', null, 'Das Buch konnte nicht geöffnet werden.'));
       loading.appendChild(el('div', 'lf-err', logClean(errText(err))));
@@ -1540,6 +1541,20 @@
       else location.hash = libId ? '#/books?topParentId=' + libId + '&collectionType=books' : '#/home';
     };
   }
+
+  /* jellyfin-web laedt fuer seine emby-Elemente den alten Polyfill webcomponents.js 0.7. Der ersetzt document.createElement,
+     und so erzeugte foliate-Elemente bleiben leere HTMLElemente ("view.open is not a function"). foliate-Elemente werden
+     deshalb direkt ueber ihre Klasse erzeugt; alle anderen Elemente laufen unveraendert ueber die bisherige Funktion. */
+  (function () {
+    var orig = document.createElement;
+    document.createElement = function (name) {
+      if (typeof name === 'string' && name.lastIndexOf('foliate-', 0) === 0 && window.customElements) {
+        var C = customElements.get(name);
+        if (C) return new C();
+      }
+      return orig.apply(this, arguments);
+    };
+  })();
 
   /* ---------- Start ---------- */
   function start() {

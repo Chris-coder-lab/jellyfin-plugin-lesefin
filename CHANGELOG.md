@@ -1,5 +1,9 @@
 # Änderungen
 
+## 1.0.3.0
+- **Bücher öffnen in Jellyfin wieder („view.open is not a function“):** jellyfin-web lädt für seine eigenen Eingabefelder den alten Polyfill webcomponents.js 0.7, und der ersetzt document.createElement. Dadurch blieb der Reader ein leeres Element, und jedes Buch (EPUB und PDF) brach nach „Buch erkennen“ ab. Die Reader-Elemente werden jetzt direkt über ihre Klasse erzeugt. Der Browser-Test lädt denselben Polyfill wie Jellyfin, damit das nicht wieder passiert.
+- **Protokoll:** Bricht das Öffnen ab, steht der Grund jetzt auch im Protokoll („Öffnen abgebrochen: …“), nicht nur auf der Fehlerseite.
+
 ## 1.0.2.0
 - **PDFs aus Verlagen öffnen wieder:** Viele PDFs enthalten Lesezeichen ohne gültiges Ziel, z. B. Web-Links oder Verweise, die PDF.js nicht auflösen kann. Beim Öffnen liest der Reader alle Lesezeichen ein, und schon ein einziger solcher Eintrag ließ das Buch nach „Buch erkennen“ scheitern oder hängen. Solche Einträge werden jetzt übersprungen (höchstens 4 s Wartezeit, danach ohne weiteres Warten) und im Protokoll gezählt. Das Inhaltsverzeichnis zeigt sie weiter an, nur ohne Sprungziel.
 - **Protokoll:** Dauert ein Schritt beim Öffnen länger als 15 s, steht das im Protokoll („läuft seit 15 s …“).

@@ -75,6 +75,7 @@ BOOK_PDF = book_pdf.make()
 
 INDEX = '''<!DOCTYPE html><html><head><meta charset="utf-8"><title>Jellyfin</title></head><body>
 <div class="skinHeader">Jellyfin-Kopfzeile</div>
+<script src="/web/webcomponents-lite.js"></script><!-- wie jellyfin-web 12.1 (emby-Elemente) -->
 <script>
 window.ApiClient = {
   getCurrentUserId: function () { return 'dddddddddddddddddddddddddddddddd'; },
@@ -124,6 +125,8 @@ class H(BaseHTTPRequestHandler):
         q = dict(x.split('=', 1) for x in self.path.split('?', 1)[1].split('&')) if '?' in self.path else {}
         if path in ('/web/', '/web/index.html'):
             return self.send(200, INDEX, 'text/html')
+        if path == '/web/webcomponents-lite.js':
+            return self.send(200, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'vendor', 'webcomponents-lite.js'), 'rb').read(), 'application/javascript')
         if path == '/Lesefin/client.js':
             return self.send(200, open(os.path.join(ROOT, 'lesefin.js'), 'rb').read(), 'application/javascript')
         if path == '/Lesefin/client.css':

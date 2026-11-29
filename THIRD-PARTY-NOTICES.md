@@ -7,3 +7,5 @@ Lesefin bettet folgende Open-Source-Bibliotheken unverändert in die Plugin-DLL 
 - **zip.js** (https://github.com/gildas-lormeau/zip.js) und **fflate** (https://github.com/101arrowz/fflate), so wie sie foliate-js unter `vendor/` mitliefert. Die mitgelieferten Dateien sind verkleinert und enthalten keinen Lizenzkopf; die Lizenz steht jeweils im Projekt.
 
 Geändert wurde nur eines: die Verweise auf `.map`-Dateien am Ende von `pdf.mjs` und `pdf.worker.mjs` sind entfernt, weil die Map-Dateien nicht mitgeliefert werden.
+
+Nur für den Browser-Test (nicht im Plugin enthalten): `tests/vendor/webcomponents-lite.js` aus webcomponents.js 0.7.24 (https://github.com/webcomponents/webcomponentsjs), dieselbe Version, die jellyfin-web 12.1 lädt. Lizenzhinweis im Dateikopf.
